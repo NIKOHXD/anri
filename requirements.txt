@@ -10,3 +10,6 @@ piper-tts>=1.3
 # Librerie CUDA per far girare Whisper sulla GPU NVIDIA
 nvidia-cublas-cu12
 nvidia-cudnn-cu12>=9,<10
+
+# Interfaccia grafica (Fase 6)
+PySide6-Essentials>=6.8

@@ -1,6 +1,17 @@
 from datetime import datetime
 
-from anri.tools.tempo import formatta_data
+from anri.tools.tempo import calendario, formatta_data
+
+
+def test_calendario():
+    testo = calendario(datetime(2026, 12, 13, 23, 0), giorni=7)
+    assert testo.startswith("Oggi è domenica 13 dicembre 2026.")
+    assert "venerdì 18 dicembre" in testo
+    assert testo.endswith("domenica 20 dicembre.")
+
+
+def test_calendario_cambio_anno():
+    assert "venerdì 1 gennaio" in calendario(datetime(2026, 12, 30), giorni=3)
 
 
 def test_formatta_data():

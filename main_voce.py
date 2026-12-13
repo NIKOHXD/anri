@@ -1,87 +1,74 @@
-"""Anri in modalità vocale: la chiami per nome e ti risponde a voce.
+"""Anri in modalità vocale, nel terminale.
 
-Avvio:  python main_voce.py
+Avvio:  python main_voce.py        (per la versione con finestra: python gui.py)
 Uso:    "Anri, che ore sono?"   oppure   "Anri" ... "Dimmi." ... "che ore sono?"
         Dopo ogni risposta puoi continuare a parlare senza ripetere il nome:
         la conversazione resta aperta finché non stai zitto per qualche secondo.
+        Se inizi a parlare mentre Anri parla, lei si zittisce e ti ascolta.
+        Per chiudere: "Anri, esci" (o Ctrl+C).
 """
 
 from rich.console import Console
 
-from anri import config
-from anri.attivazione import estrai_comando, vuole_uscire
-from anri.brain import Brain
-from anri.microfono import ascolta_frase, calibra_soglia
-from anri.pulizia import pulisci_per_voce
-from anri.udito import Udito
-from anri.voce import Voce
-from main import show_tool_call
+from anri import assistente as a
 
 console = Console()
 
+# Come mostrare ogni stato nel terminale
+DESCRIZIONE_STATI = {
+    a.CARICAMENTO: "Caricamento dei modelli...",
+    a.CALIBRAZIONE: "Resta in silenzio un attimo, misuro il rumore di fondo...",
+}
+
+
+class Terminale:
+    """Riceve gli eventi del motore e li stampa."""
+
+    def __init__(self) -> None:
+        self.inizio_risposta = True
+        self.ultimo_stato = ""
+
+    def __call__(self, tipo: str, testo: str) -> None:
+        if tipo == a.STATO:
+            if testo in DESCRIZIONE_STATI:
+                console.print(f"[dim]{DESCRIZIONE_STATI[testo]}[/]")
+            elif testo == a.IN_ATTESA and self.ultimo_stato == a.CALIBRAZIONE:
+                console.print(
+                    '[bold cyan]Anri[/] in ascolto. Chiamala per nome, o dì "Anri, esci".\n'
+                )
+            elif testo == a.IN_ATTESA and self.ultimo_stato == a.CONVERSAZIONE:
+                console.print("[dim]  (fine conversazione: chiamami per nome)[/]\n")
+            self.ultimo_stato = testo
+        elif tipo == a.TU:
+            console.print(f"[bold green]Tu >[/] {testo}")
+        elif tipo == a.IGNORATO:
+            console.print(f"[dim]  (ignorato) {testo}[/]")
+        elif tipo == a.STRUMENTO:
+            console.print(f"[dim]  ⚙ {testo}[/]")
+        elif tipo == a.ANRI:
+            prefisso = "[bold cyan]Anri >[/] " if self.inizio_risposta else " "
+            console.print(f"{prefisso}{testo}", end="", highlight=False)
+            self.inizio_risposta = False
+        elif tipo == a.FINE_RISPOSTA:
+            if not self.inizio_risposta:
+                console.print()
+            self.inizio_risposta = True
+        elif tipo == a.INTERROTTA:
+            console.print("[dim]  (interrotta)[/]")
+        elif tipo == a.RICORDI:
+            console.print(f"[dim]  (ho memorizzato: {testo})[/]")
+        elif tipo == a.ERRORE:
+            console.print(f"[red]{testo}[/]")
+
 
 def main() -> None:
-    # Caricare i modelli richiede qualche secondo: lo facciamo UNA volta sola,
-    # prima del ciclo, non a ogni frase.
-    with console.status("Caricamento dei modelli..."):
-        brain = Brain(on_tool_call=show_tool_call)
-        udito = Udito()
-        voce = Voce()
-
-    with console.status("Resta in silenzio un attimo, misuro il rumore di fondo..."):
-        soglia = calibra_soglia()
-
-    console.print('[bold cyan]Anri[/] in ascolto. Chiamala per nome, o dì [bold]"Anri, esci"[/].\n')
-
-    # Macchina a stati con due stati:
-    #   False = IN ATTESA: risponde solo alle frasi che iniziano con "Anri"
-    #   True  = CONVERSAZIONE: risponde a tutto, finché non stai zitto per
-    #           FINESTRA_CONVERSAZIONE secondi
-    in_conversazione = False
-
-    while True:
-        # 1. Dalla voce al testo. In attesa ascolta per sempre; in conversazione
-        #    si arrende dopo qualche secondo di silenzio
-        attesa = config.FINESTRA_CONVERSAZIONE if in_conversazione else None
-        testo = udito.trascrivi(ascolta_frase(soglia, attesa))
-
-        if not testo:
-            if in_conversazione:
-                # Silenzio (o solo rumore): la conversazione è finita
-                in_conversazione = False
-                console.print("[dim]  (fine conversazione: chiamami per nome)[/]\n")
-            continue
-
-        comando = estrai_comando(testo)
-        if comando is None:
-            if not in_conversazione:
-                # Frase non rivolta ad Anri: la mostriamo in grigio e la ignoriamo
-                console.print(f"[dim]  (ignorato) {testo}[/]")
-                continue
-            comando = testo  # in conversazione il nome non serve
-
-        console.print(f"[bold green]Tu >[/] {testo}")
-
-        if not comando:
-            # Hai detto solo "Anri": risponde e apre la conversazione, così la
-            # frase successiva è il comando senza bisogno di ripetere il nome
-            voce.parla("Dimmi.")
-            in_conversazione = True
-            continue
-
-        if vuole_uscire(comando):
-            voce.parla("Ciao!")
-            break
-
-        # 2. Anri ragiona e usa gli strumenti. Per parlare serve la risposta completa,
-        #    quindi uniamo i pezzi che brain.ask() restituisce man mano
-        risposta = "".join(brain.ask(comando))
-        console.print(f"[bold cyan]Anri >[/] {risposta}")
-
-        # 3. Dal testo alla voce, poi resta in ascolto della tua risposta
-        voce.parla(pulisci_per_voce(risposta))
-        in_conversazione = True
-
+    anri = a.Assistente(on_evento=Terminale())
+    try:
+        anri.carica()
+        anri.ciclo_vocale()
+    except KeyboardInterrupt:  # Ctrl+C
+        console.print("\n[dim]Chiusura, salvo i ricordi...[/]")
+        anri.chiudi()
     console.print("[dim]Ciao![/]")
 
 

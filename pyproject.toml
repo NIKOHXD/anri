@@ -17,3 +17,7 @@ target-version = "py312"
 # I = ordine degli import, B = bug comuni, UP = sintassi Python moderna,
 # SIM = semplificazioni suggerite
 select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Nella grafica le stringhe di stile Qt e le tabelle dei colori sono più leggibili su una riga
+"gui.py" = ["E501"]

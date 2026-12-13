@@ -7,6 +7,9 @@ __pycache__/
 # Modelli vocali: pesanti, vengono scaricati in automatico al primo avvio
 voci/
 
+# Dati personali (memoria di Anri): restano solo sul PC
+dati/
+
 # Delle impostazioni di VS Code condividiamo solo quelle del progetto
 .vscode/*
 !.vscode/settings.json

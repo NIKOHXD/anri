@@ -7,7 +7,7 @@ Usalo come modello per i tuoi strumenti. Nota tre cose:
   dall'esterno (l'orologio del PC), così si può testare facilmente
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from anri.tools.registry import tool
 
@@ -23,6 +23,20 @@ def formatta_data(momento: datetime) -> str:
     giorno = GIORNI[momento.weekday()]  # weekday(): 0 = lunedì ... 6 = domenica
     mese = MESI[momento.month - 1]  # month va da 1 a 12, le liste partono da 0
     return f"Sono le {momento:%H:%M} di {giorno} {momento.day} {mese} {momento.year}."
+
+
+def calendario(oggi: datetime, giorni: int = 7) -> str:
+    """Oggi e i prossimi giorni con la data, già calcolati.
+
+    Gli LLM sbagliano spesso i calcoli sulle date ("venerdì" -> il 17 invece del 18):
+    dandogli il calendario pronto non devono calcolare niente.
+    """
+    prossimi = ", ".join(
+        f"{GIORNI[g.weekday()]} {g.day} {MESI[g.month - 1]}"
+        for g in (oggi + timedelta(days=i) for i in range(1, giorni + 1))
+    )
+    giorno = f"{GIORNI[oggi.weekday()]} {oggi.day} {MESI[oggi.month - 1]} {oggi.year}"
+    return f"Oggi è {giorno}. Prossimi giorni: {prossimi}."
 
 
 @tool

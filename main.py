@@ -9,6 +9,7 @@ from rich.console import Console
 
 from anri import config
 from anri.brain import Brain
+from anri.pulizia import togli_emoji
 
 console = Console()
 
@@ -42,13 +43,19 @@ def main() -> None:
         console.print("[bold cyan]Anri > [/]", end="")
         try:
             for piece in brain.ask(text):
-                console.print(piece, end="", highlight=False)
+                console.print(togli_emoji(piece), end="", highlight=False)
         except ollama.ResponseError as e:
             console.print(f"\n[red]Errore dal modello: {e.error}[/]")
         except ConnectionError:
             console.print("\n[red]Ollama non risponde: è avviato?[/]")
         console.print("\n")
 
+    # Prima di uscire, salva in memoria i fatti nuovi emersi nella conversazione
+    try:
+        if nuovi := brain.estrai_ricordi():
+            console.print(f"[dim](ho memorizzato: {'; '.join(nuovi)})[/]")
+    except (ollama.ResponseError, ConnectionError):
+        pass
     console.print("[dim]Ciao![/]")
 
 

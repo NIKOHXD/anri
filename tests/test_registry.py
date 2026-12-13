@@ -2,7 +2,8 @@ from anri.tools import TOOLS, esegui
 
 
 def test_tutti_gli_strumenti_sono_registrati():
-    assert {"ora_e_data", "apri_app", "imposta_timer", "meteo"} <= TOOLS.keys()
+    attesi = {"ora_e_data", "apri_app", "imposta_timer", "meteo", "ricorda", "dimentica"}
+    assert attesi <= TOOLS.keys()
 
 
 def test_esegui_strumento_inesistente():

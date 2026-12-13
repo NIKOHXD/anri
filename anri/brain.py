@@ -1,6 +1,7 @@
 """Il "cervello" di Anri: parla con l'LLM che gira in locale tramite Ollama."""
 
 from collections.abc import Callable, Generator, Iterator
+from datetime import datetime
 from typing import Any
 
 import ollama
@@ -8,6 +9,8 @@ from ollama import Message
 
 from anri import config
 from anri.tools import TOOLS, esegui
+from anri.tools.ricordi import MEMORIA
+from anri.tools.tempo import calendario
 
 # Funzione chiamata ogni volta che Anri usa uno strumento (es. per mostrarlo a schermo)
 ToolCallback = Callable[[str, dict[str, Any]], None]
@@ -20,6 +23,9 @@ class Brain:
         self.model = model
         self.on_tool_call = on_tool_call
         self.history: list[Message] = []
+        self._parziale = ""
+        # Fino a quale messaggio della cronologia abbiamo già estratto i ricordi
+        self._letti_per_ricordi = 0
 
     def ask(self, text: str) -> Iterator[str]:
         """Manda una domanda all'LLM e restituisce la risposta un pezzo alla volta.
@@ -33,20 +39,29 @@ class Brain:
         """
         self.history.append(Message(role="user", content=text))
 
-        for _ in range(config.MAX_TOOL_ROUNDS):
-            content, tool_calls = yield from self._stream_reply()
-            self.history.append(
-                Message(role="assistant", content=content, tool_calls=tool_calls or None)
-            )
-            if not tool_calls:
-                return  # risposta finale: niente altro da fare
+        try:
+            for _ in range(config.MAX_TOOL_ROUNDS):
+                content, tool_calls = yield from self._stream_reply()
+                self.history.append(
+                    Message(role="assistant", content=content, tool_calls=tool_calls or None)
+                )
+                if not tool_calls:
+                    return  # risposta finale: niente altro da fare
 
-            for call in tool_calls:
-                name, args = call.function.name, dict(call.function.arguments)
-                if self.on_tool_call:
-                    self.on_tool_call(name, args)
-                result = esegui(name, args)
-                self.history.append(Message(role="tool", content=result, tool_name=name))
+                for call in tool_calls:
+                    name, args = call.function.name, dict(call.function.arguments)
+                    if self.on_tool_call:
+                        self.on_tool_call(name, args)
+                    result = esegui(name, args)
+                    self.history.append(Message(role="tool", content=result, tool_name=name))
+        except GeneratorExit:
+            # Chi leggeva la risposta ha smesso a metà (l'utente ha interrotto Anri):
+            # salviamo quello che aveva già detto, così la conversazione non perde il filo
+            if self._parziale:
+                self.history.append(
+                    Message(role="assistant", content=f"{self._parziale} [interrotta dall'utente]")
+                )
+            raise
 
         yield "(Interrotto: troppe azioni di fila per una sola richiesta.)"
 
@@ -60,20 +75,60 @@ class Brain:
         # rapide, che per un assistente vocale contano più della profondità.
         stream = ollama.chat(
             model=self.model,
-            messages=[Message(role="system", content=config.SYSTEM_PROMPT), *self._recent()],
+            messages=[Message(role="system", content=self._system_prompt()), *self._recent()],
             tools=list(TOOLS.values()),
             stream=True,
             think=False,
         )
         content = ""
+        self._parziale = ""
         tool_calls: list[Message.ToolCall] = []
         for chunk in stream:
             if chunk.message.content:
                 content += chunk.message.content
+                self._parziale = content  # quanto detto finora, se venisse interrotta
                 yield chunk.message.content
             if chunk.message.tool_calls:
                 tool_calls.extend(chunk.message.tool_calls)
         return content, tool_calls
+
+    def estrai_ricordi(self) -> list[str]:
+        """Rilegge la conversazione recente e salva in memoria i fatti nuovi sull'utente.
+
+        Da chiamare a fine conversazione. Restituisce i ricordi aggiunti.
+        """
+        nuovi_messaggi = self.history[self._letti_per_ricordi :]
+        self._letti_per_ricordi = len(self.history)
+        conversazione = "\n".join(
+            f"{'Utente' if m.role == 'user' else 'Assistente'}: {m.content}"
+            for m in nuovi_messaggi
+            if m.role in ("user", "assistant") and m.content
+        )
+        if not conversazione:
+            return []
+
+        prompt = config.PROMPT_ESTRAI_RICORDI.format(
+            oggi=calendario(datetime.now()),
+            ricordi="\n".join(MEMORIA.ricordi()) or "(nessuno)",
+            conversazione=conversazione,
+        )
+        risposta = ollama.chat(
+            model=self.model, messages=[Message(role="user", content=prompt)], think=False
+        )
+        aggiunti = []
+        for riga in risposta.message.content.splitlines():
+            fatto = riga.strip().lstrip("-•* ").strip()
+            if fatto and fatto.upper().strip(".") != "NIENTE" and MEMORIA.aggiungi(fatto):
+                aggiunti.append(fatto)
+        return aggiunti
+
+    def _system_prompt(self) -> str:
+        """La personalità di Anri più i ricordi sull'utente, riletti a ogni richiesta.
+
+        Rileggerli ogni volta fa sì che un ricordo appena salvato con `ricorda`
+        valga subito, già dalla risposta successiva.
+        """
+        return config.SYSTEM_PROMPT + MEMORIA.per_prompt()
 
     def _recent(self) -> list[Message]:
         """Gli ultimi messaggi della cronologia, partendo sempre da un messaggio dell'utente.
@@ -87,5 +142,6 @@ class Brain:
         return recent
 
     def reset(self) -> None:
-        """Dimentica la conversazione corrente."""
+        """Dimentica la conversazione corrente (i ricordi a lungo termine restano)."""
         self.history.clear()
+        self._letti_per_ricordi = 0

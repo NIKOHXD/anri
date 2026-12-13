@@ -89,6 +89,22 @@ def test_attesa_max_non_taglia_una_frase_iniziata_in_tempo(microfono_finto):
     assert len(frase) / SR > 2.5
 
 
+def test_continua_una_frase_gia_iniziata(microfono_finto):
+    # Hai interrotto Anri: 0.3 s della tua frase sono già stati sentiti, il resto arriva ora
+    inizio = tono(0.3, 0.3)
+    microfono_finto(tono(1, 0.3))
+    frase = microfono.ascolta_frase(soglia=0.05, inizio=inizio)
+    assert np.array_equal(frase[: len(inizio)], inizio)  # l'inizio non va perso
+    assert 1.9 < len(frase) / SR < 2.4  # 0.3 + 1 di voce + 0.8 di pausa finale
+
+
+def test_si_ferma_quando_richiesto(microfono_finto):
+    microfono_finto(silenzio(5))
+    fermo = threading.Event()
+    threading.Timer(0.3, fermo.set).start()  # dopo 0.3 s "chiudiamo la finestra"
+    assert len(microfono.ascolta_frase(soglia=0.05, interrompi=fermo.is_set)) == 0
+
+
 def test_ignora_il_rumore_sotto_soglia(microfono_finto):
     # Un ronzio debole all'inizio non deve far partire la registrazione
     microfono_finto(np.concatenate([tono(2, 0.01), tono(1, 0.3)]))

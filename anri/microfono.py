@@ -7,6 +7,7 @@ Con SAMPLE_RATE = 16000, un secondo di voce è un array di 16000 numeri.
 
 import queue
 from collections import deque
+from collections.abc import Callable
 
 import numpy as np
 import sounddevice as sd
@@ -67,7 +68,12 @@ def calibra_soglia(secondi: float = 1.5) -> float:
     return max(rumore * 4, 0.01)
 
 
-def ascolta_frase(soglia: float, attesa_max: float | None = None) -> np.ndarray:
+def ascolta_frase(
+    soglia: float,
+    attesa_max: float | None = None,
+    inizio: np.ndarray | None = None,
+    interrompi: Callable[[], bool] | None = None,
+) -> np.ndarray:
     """Aspetta che l'utente parli e registra la frase fino alla pausa finale.
 
     Funziona come un interruttore automatico:
@@ -77,6 +83,13 @@ def ascolta_frase(soglia: float, attesa_max: float | None = None) -> np.ndarray:
 
     Se `attesa_max` è un numero di secondi e in quel tempo nessuno inizia a
     parlare, si arrende e restituisce un audio vuoto. Con None aspetta per sempre.
+
+    Se `inizio` contiene dell'audio, la frase è già iniziata (es. hai interrotto
+    Anri mentre parlava): parte da lì e registra solo il seguito.
+
+    `interrompi` è una funzione controllata di continuo: se restituisce True
+    (es. hai chiuso la finestra o spento il microfono) l'ascolto finisce subito
+    con un audio vuoto.
     """
     # Una "coda" thread-safe: il thread del microfono ci mette i blocchi,
     # il thread principale li prende uno alla volta (problema produttore-consumatore)
@@ -88,7 +101,7 @@ def ascolta_frase(soglia: float, attesa_max: float | None = None) -> np.ndarray:
     # Teniamo sempre gli ultimi ~0.3 secondi: quando la voce supera la soglia,
     # l'inizio della parola (più debole) è già passato e andrebbe perso
     prima_della_voce: deque[np.ndarray] = deque(maxlen=10)
-    frase: list[np.ndarray] = []
+    frase: list[np.ndarray] = [] if inizio is None else [inizio]
     blocchi_di_silenzio = 0
     max_blocchi_silenzio = int(config.SILENZIO_FINE_FRASE / DURATA_BLOCCO)
     max_blocchi_frase = int(config.DURATA_MAX_FRASE / DURATA_BLOCCO)
@@ -103,7 +116,12 @@ def ascolta_frase(soglia: float, attesa_max: float | None = None) -> np.ndarray:
         callback=ricevi_blocco,
     ):
         while True:
-            blocco = coda.get()  # aspetta il prossimo blocco dal microfono
+            if interrompi is not None and interrompi():
+                return np.zeros(0, dtype=np.float32)
+            try:
+                blocco = coda.get(timeout=0.1)  # aspetta il prossimo blocco dal microfono
+            except queue.Empty:
+                continue  # nessun blocco ancora: ricontrolliamo se dobbiamo interrompere
             c_e_voce = volume(blocco) > soglia
 
             if not frase:  # non hai ancora iniziato a parlare
