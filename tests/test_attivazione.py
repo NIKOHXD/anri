@@ -1,8 +1,20 @@
-"""Test dell'esercizio 6."""
+"""Test della parola di attivazione e del comando di uscita."""
 
 import pytest
 
-from anri.attivazione import estrai_comando
+from anri.attivazione import estrai_comando, vuole_uscire
+
+
+@pytest.mark.parametrize("comando", ["esci", "Esci.", "esce.", "è sci.", "Basta!", "spegniti"])
+def test_vuole_uscire(comando):
+    assert vuole_uscire(comando)
+
+
+@pytest.mark.parametrize(
+    "comando", ["riesci a dirmi che ore sono?", "esci con me?", "basta poco", ""]
+)
+def test_non_vuole_uscire(comando):
+    assert not vuole_uscire(comando)
 
 
 @pytest.mark.parametrize(

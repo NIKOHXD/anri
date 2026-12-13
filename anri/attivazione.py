@@ -1,21 +1,4 @@
-"""Riconosce la parola di attivazione "Anri" nel testo trascritto da Whisper.
-
-═══════════════════════════ ESERCIZIO 6 ═════════════════════════════════════
-Implementa `estrai_comando(testo)`. Restituisce:
-  - il COMANDO, se la frase inizia con la parola di attivazione
-        "Anri, che ore sono?"           -> "che ore sono?"
-        "Ehi Anri, apri Spotify"        -> "apri Spotify"   (il saluto si ignora)
-  - una stringa VUOTA "", se hai detto solo la parola di attivazione
-        "Anri."                         -> ""
-  - None, se la frase NON è rivolta ad Anri
-        "Andiamo al cinema domani."     -> None
-        "Ho parlato con Anri ieri."     -> None   (deve essere all'INIZIO)
-
-I passi li vediamo insieme in chat, uno alla volta.
-
-Verifica:  python -m pytest tests/test_attivazione.py
-══════════════════════════════════════════════════════════════════════════════
-"""
+"""Riconosce la parola di attivazione "Anri" e il comando per uscire nel testo di Whisper."""
 
 # Come Whisper può scrivere "Anri" (dai tuoi test: senza suggerimento usciva
 # "Henri" o "Enri"; li accettiamo per sicurezza)
@@ -23,6 +6,10 @@ PAROLE_ATTIVAZIONE = {"anri", "henri", "enri"}
 
 # Saluti che possono precedere il nome: "Ehi Anri, ..."
 SALUTI = {"ehi", "hey", "ei"}
+
+# Frasi che chiudono il programma. Oltre a "esci" ci sono le trascrizioni
+# sbagliate viste nei test dal vivo ("Anri esce.", "Anri è sci.") e alcuni sinonimi
+COMANDI_USCITA = {"esci", "esce", "è sci", "e sci", "basta", "spegniti", "chiuditi"}
 
 
 def pulisci_parola(parola: str) -> str:
@@ -40,3 +27,11 @@ def estrai_comando(testo: str) -> str | None:
         return None  # Nessun nome all'inizio: la frase non è per Anri
 
     return " ".join(parole[1:])  # Comando dopo il nome
+
+
+def vuole_uscire(comando: str) -> bool:
+    """True se il comando chiede di chiudere Anri.
+
+    Confronto esatto (dopo la pulizia), non `in`: "riesci a..." non deve chiudere.
+    """
+    return pulisci_parola(comando) in COMANDI_USCITA

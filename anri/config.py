@@ -45,10 +45,14 @@ SAMPLE_RATE = 16000
 # Whisper non conosce la parola "Anri" e senza aiuto la scrive "Henri" o "Enri".
 # Questo testo gli viene dato come "contesto precedente": così si aspetta
 # la parola e la trascrive giusta (testato: 5 volte su 5).
-WHISPER_PROMPT = "Anri è il nome dell'assistente. Anri, che ore sono?"
+WHISPER_PROMPT = "Anri è il nome dell'assistente. Anri, che ore sono? Anri, esci."
 
 # Quanti secondi di silenzio indicano che hai finito di parlare
 SILENZIO_FINE_FRASE = 0.8
 
 # Durata massima di una frase, per non registrare all'infinito
 DURATA_MAX_FRASE = 15
+
+# Modalità conversazione: dopo una risposta, per quanti secondi Anri ascolta
+# anche le frasi senza il suo nome prima di tornare ad aspettare "Anri"
+FINESTRA_CONVERSAZIONE = 8

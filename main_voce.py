@@ -2,11 +2,14 @@
 
 Avvio:  python main_voce.py
 Uso:    "Anri, che ore sono?"   oppure   "Anri" ... "Dimmi." ... "che ore sono?"
+        Dopo ogni risposta puoi continuare a parlare senza ripetere il nome:
+        la conversazione resta aperta finché non stai zitto per qualche secondo.
 """
 
 from rich.console import Console
 
-from anri.attivazione import estrai_comando
+from anri import config
+from anri.attivazione import estrai_comando, vuole_uscire
 from anri.brain import Brain
 from anri.microfono import ascolta_frase, calibra_soglia
 from anri.pulizia import pulisci_per_voce
@@ -30,32 +33,43 @@ def main() -> None:
 
     console.print('[bold cyan]Anri[/] in ascolto. Chiamala per nome, o dì [bold]"Anri, esci"[/].\n')
 
+    # Macchina a stati con due stati:
+    #   False = IN ATTESA: risponde solo alle frasi che iniziano con "Anri"
+    #   True  = CONVERSAZIONE: risponde a tutto, finché non stai zitto per
+    #           FINESTRA_CONVERSAZIONE secondi
+    in_conversazione = False
+
     while True:
-        # 1. Dalla voce al testo: il microfono è sempre acceso e la frase
-        #    inizia e finisce da sola, in base al volume
-        testo = udito.trascrivi(ascolta_frase(soglia))
+        # 1. Dalla voce al testo. In attesa ascolta per sempre; in conversazione
+        #    si arrende dopo qualche secondo di silenzio
+        attesa = config.FINESTRA_CONVERSAZIONE if in_conversazione else None
+        testo = udito.trascrivi(ascolta_frase(soglia, attesa))
+
         if not testo:
-            continue  # era solo un rumore
+            if in_conversazione:
+                # Silenzio (o solo rumore): la conversazione è finita
+                in_conversazione = False
+                console.print("[dim]  (fine conversazione: chiamami per nome)[/]\n")
+            continue
 
         comando = estrai_comando(testo)
         if comando is None:
-            # Frase non rivolta ad Anri: la mostriamo in grigio e la ignoriamo
-            console.print(f"[dim]  (ignorato) {testo}[/]")
-            continue
+            if not in_conversazione:
+                # Frase non rivolta ad Anri: la mostriamo in grigio e la ignoriamo
+                console.print(f"[dim]  (ignorato) {testo}[/]")
+                continue
+            comando = testo  # in conversazione il nome non serve
 
         console.print(f"[bold green]Tu >[/] {testo}")
 
         if not comando:
-            # Hai detto solo "Anri": risponde e la frase successiva è il comando,
-            # senza bisogno di ripetere il nome
+            # Hai detto solo "Anri": risponde e apre la conversazione, così la
+            # frase successiva è il comando senza bisogno di ripetere il nome
             voce.parla("Dimmi.")
-            comando = udito.trascrivi(ascolta_frase(soglia))
-            if not comando:
-                continue
-            console.print(f"[bold green]Tu >[/] {comando}")
+            in_conversazione = True
+            continue
 
-        # Confronto esatto, non `in`: "riesci a..." non deve chiudere il programma
-        if comando.lower().strip(" .?!") == "esci":
+        if vuole_uscire(comando):
             voce.parla("Ciao!")
             break
 
@@ -64,8 +78,9 @@ def main() -> None:
         risposta = "".join(brain.ask(comando))
         console.print(f"[bold cyan]Anri >[/] {risposta}")
 
-        # 3. Dal testo alla voce
+        # 3. Dal testo alla voce, poi resta in ascolto della tua risposta
         voce.parla(pulisci_per_voce(risposta))
+        in_conversazione = True
 
     console.print("[dim]Ciao![/]")
 

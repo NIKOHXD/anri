@@ -77,6 +77,18 @@ def test_le_pause_brevi_non_interrompono_la_frase(microfono_finto):
     assert len(frase) / SR > 2.4
 
 
+def test_si_arrende_se_nessuno_parla(microfono_finto):
+    microfono_finto(silenzio(3))
+    assert len(microfono.ascolta_frase(soglia=0.05, attesa_max=0.5)) == 0
+
+
+def test_attesa_max_non_taglia_una_frase_iniziata_in_tempo(microfono_finto):
+    # Inizia a parlare dopo 0.3 s e parla per 2 s: più dell'attesa massima, ma va bene
+    microfono_finto(np.concatenate([silenzio(0.3), tono(2, 0.3)]))
+    frase = microfono.ascolta_frase(soglia=0.05, attesa_max=0.5)
+    assert len(frase) / SR > 2.5
+
+
 def test_ignora_il_rumore_sotto_soglia(microfono_finto):
     # Un ronzio debole all'inizio non deve far partire la registrazione
     microfono_finto(np.concatenate([tono(2, 0.01), tono(1, 0.3)]))

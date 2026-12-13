@@ -67,13 +67,16 @@ def calibra_soglia(secondi: float = 1.5) -> float:
     return max(rumore * 4, 0.01)
 
 
-def ascolta_frase(soglia: float) -> np.ndarray:
+def ascolta_frase(soglia: float, attesa_max: float | None = None) -> np.ndarray:
     """Aspetta che l'utente parli e registra la frase fino alla pausa finale.
 
     Funziona come un interruttore automatico:
       - finché il volume resta sotto la soglia, ascolta senza registrare
       - quando lo supera, inizia a registrare
       - dopo SILENZIO_FINE_FRASE secondi sotto la soglia, la frase è finita
+
+    Se `attesa_max` è un numero di secondi e in quel tempo nessuno inizia a
+    parlare, si arrende e restituisce un audio vuoto. Con None aspetta per sempre.
     """
     # Una "coda" thread-safe: il thread del microfono ci mette i blocchi,
     # il thread principale li prende uno alla volta (problema produttore-consumatore)
@@ -89,6 +92,8 @@ def ascolta_frase(soglia: float) -> np.ndarray:
     blocchi_di_silenzio = 0
     max_blocchi_silenzio = int(config.SILENZIO_FINE_FRASE / DURATA_BLOCCO)
     max_blocchi_frase = int(config.DURATA_MAX_FRASE / DURATA_BLOCCO)
+    max_blocchi_attesa = None if attesa_max is None else int(attesa_max / DURATA_BLOCCO)
+    blocchi_attesi = 0
 
     with sd.InputStream(
         samplerate=config.SAMPLE_RATE,
@@ -105,6 +110,10 @@ def ascolta_frase(soglia: float) -> np.ndarray:
                 prima_della_voce.append(blocco)
                 if c_e_voce:
                     frase.extend(prima_della_voce)
+                    continue
+                blocchi_attesi += 1
+                if max_blocchi_attesa is not None and blocchi_attesi >= max_blocchi_attesa:
+                    return np.zeros(0, dtype=np.float32)  # nessuno ha parlato: ci arrendiamo
                 continue
 
             frase.append(blocco)
