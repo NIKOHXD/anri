@@ -34,7 +34,7 @@ WHISPER_MODEL = "large-v3-turbo"
 WHISPER_DEVICE = "cuda"
 
 # Voce italiana di Piper. Altre voci: https://rhasspy.github.io/piper-samples/
-PIPER_VOICE = "it_IT-paola-medium"
+PIPER_VOICE = "it_IT-serena-high"
 VOICES_DIR = "voci"
 
 # Whisper lavora con audio a 16000 campioni al secondo

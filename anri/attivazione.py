@@ -32,5 +32,11 @@ def pulisci_parola(parola: str) -> str:
 
 def estrai_comando(testo: str) -> str | None:
     """Restituisce il comando rivolto ad Anri, "" se c'è solo il nome, None se non è per lei."""
-    # ✏️ Scrivi qui il tuo codice (e cancella la riga sotto)
-    raise NotImplementedError
+    parole = testo.split()
+    if parole and pulisci_parola(parole[0]) in SALUTI:
+        parole = parole[1:]  # Ignora il saluto iniziale
+
+    if not parole or pulisci_parola(parole[0]) not in PAROLE_ATTIVAZIONE:
+        return None  # Nessun nome all'inizio: la frase non è per Anri
+
+    return " ".join(parole[1:])  # Comando dopo il nome

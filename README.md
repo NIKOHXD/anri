@@ -6,14 +6,18 @@ azioni sul computer. Niente cloud, niente abbonamenti, i tuoi dati restano tuoi.
 ## Come funziona
 
 ```
-🎤 voce → Whisper (speech-to-text) → Qwen3 + strumenti → Piper (text-to-speech) → 🔊
+🎤 "Anri, ..." → Whisper (speech-to-text) → Qwen3 + strumenti → Piper (text-to-speech) → 🔊
 ```
+
+Anri ascolta sempre, ma risponde solo alle frasi che iniziano con il suo nome.
+Il microfono rileva da solo inizio e fine di ogni frase in base al volume, con una
+soglia calibrata sul rumore di fondo della stanza.
 
 | Componente | Tecnologia | Dove gira |
 |---|---|---|
 | Riconoscimento vocale | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) `large-v3-turbo` | GPU |
 | Cervello | Qwen3 8B via [Ollama](https://ollama.com), con tool calling | GPU |
-| Sintesi vocale | [Piper](https://github.com/OHF-Voice/piper1-gpl), voce italiana | CPU |
+| Sintesi vocale | [Piper](https://github.com/OHF-Voice/piper1-gpl), voce italiana `serena-high` | CPU |
 
 **Strumenti disponibili:** apre qualsiasi app installata, ora e data, timer e
 promemoria, meteo in tempo reale (Open-Meteo).
@@ -23,7 +27,7 @@ promemoria, meteo in tempo reale (Open-Meteo).
 - [x] **Fase 1** — Chat testuale con un LLM locale (Qwen3 8B via Ollama)
 - [x] **Fase 2** — Strumenti: apre app, ora/meteo, timer (tool calling)
 - [x] **Fase 3** — Voce: speech-to-text (Whisper) e text-to-speech (Piper)
-- [ ] **Fase 4** — Attivazione vocale con la parola "Anri"
+- [x] **Fase 4** — Attivazione vocale con la parola "Anri"
 - [ ] **Fase 5** — Memoria a lungo termine
 - [ ] **Fase 6** — Interfaccia grafica
 
@@ -47,12 +51,17 @@ pip install -r requirements.txt
 ## Uso
 
 ```bash
-python main_voce.py   # modalità vocale: premi Invio, parla, premi Invio
+python main_voce.py   # modalità vocale
 python main.py        # modalità testuale
 ```
 
+In modalità vocale:
+- *"Anri, che tempo fa a Roma?"* → risponde a voce
+- *"Anri"* → risponde "Dimmi." e ascolta il comando
+- *"Anri, esci"* → chiude il programma
+
 Al primo avvio vengono scaricati in automatico il modello Whisper (~1.6 GB) e la
-voce di Piper (~60 MB).
+voce di Piper (~110 MB).
 
 ## Sviluppo
 
