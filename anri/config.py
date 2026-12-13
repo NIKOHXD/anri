@@ -39,3 +39,16 @@ VOICES_DIR = "voci"
 
 # Whisper lavora con audio a 16000 campioni al secondo
 SAMPLE_RATE = 16000
+
+# --- Parola di attivazione (Fase 4) ---
+
+# Whisper non conosce la parola "Anri" e senza aiuto la scrive "Henri" o "Enri".
+# Questo testo gli viene dato come "contesto precedente": così si aspetta
+# la parola e la trascrive giusta (testato: 5 volte su 5).
+WHISPER_PROMPT = "Anri è il nome dell'assistente. Anri, che ore sono?"
+
+# Quanti secondi di silenzio indicano che hai finito di parlare
+SILENZIO_FINE_FRASE = 0.8
+
+# Durata massima di una frase, per non registrare all'infinito
+DURATA_MAX_FRASE = 15

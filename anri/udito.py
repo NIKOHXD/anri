@@ -50,8 +50,11 @@ class Udito:
             audio,
             language="it",
             # VAD = Voice Activity Detection: scarta i tratti senza voce, così
-            # Whisper non si "inventa" frasi sul rumore di fondo
+            # Whisper non si "inventa" frasi sul rumore di fondo.
+            # ⚠️ Indispensabile insieme al prompt: senza VAD, su un rumore
+            # Whisper "ripete" il prompt e Anri si attiverebbe da sola (testato).
             vad_filter=True,
+            initial_prompt=config.WHISPER_PROMPT,
         )
         # Whisper divide il testo in segmenti: li uniamo in un'unica frase
         return "".join(segmento.text for segmento in segmenti).strip()
